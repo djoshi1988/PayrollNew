@@ -1,0 +1,39 @@
+@model PayrollPro.Payrolls.PayrollRunStatus
+@using PayrollPro.Payrolls
+@using PayrollPro.Localization
+@using Microsoft.Extensions.Localization
+@inject IStringLocalizer<PayrollProResource> L
+
+@{
+    var statusClass = Model switch
+    {
+        PayrollRunStatus.Draft => "bg-secondary",
+        PayrollRunStatus.Processing => "bg-info",
+        PayrollRunStatus.SoftLocked => "bg-warning",
+        PayrollRunStatus.HardLocked => "bg-warning",
+        PayrollRunStatus.PendingFirstApproval => "bg-primary",
+        PayrollRunStatus.PendingFinalApproval => "bg-primary",
+        PayrollRunStatus.Approved => "bg-success",
+        PayrollRunStatus.Finalized => "bg-success",
+        PayrollRunStatus.Disbursed => "bg-success",
+        PayrollRunStatus.Reconciled => "bg-dark",
+        _ => "bg-secondary"
+    };
+
+    var statusText = Model switch
+    {
+        PayrollRunStatus.Draft => L["Draft"].Value,
+        PayrollRunStatus.Processing => L["Processing"].Value,
+        PayrollRunStatus.SoftLocked => L["SoftLocked"].Value,
+        PayrollRunStatus.HardLocked => L["HardLocked"].Value,
+        PayrollRunStatus.PendingFirstApproval => L["PendingFirstApproval"].Value,
+        PayrollRunStatus.PendingFinalApproval => L["PendingFinalApproval"].Value,
+        PayrollRunStatus.Approved => L["Approved"].Value,
+        PayrollRunStatus.Finalized => L["Finalized"].Value,
+        PayrollRunStatus.Disbursed => L["Disbursed"].Value,
+        PayrollRunStatus.Reconciled => L["Reconciled"].Value,
+        _ => Model.ToString()
+    };
+}
+
+<span class="badge @statusClass">@statusText</span>

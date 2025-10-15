@@ -1,0 +1,669 @@
+@page "/PayrollRuns/Details/{id:guid}"
+@model PayrollPro.Web.Pages.PayrollRuns.DetailsModel
+@using PayrollPro.Payrolls
+@using PayrollPro.Localization
+@using Microsoft.Extensions.Localization
+@using Volo.Abp.AspNetCore.Mvc.UI.Layout
+@inject IStringLocalizer<PayrollProResource> L
+@inject IPageLayout PageLayout
+
+@{
+    if (Model.PayrollRun != null)
+    {
+        ViewData["Title"] = $"{L["PayrollRunDetails"]} - {Model.PayrollRun.PayrollRunNumber}";
+        PageLayout.Content.Title = Model.PayrollRun.PayrollRunNumber;
+        PageLayout.Content.BreadCrumb.Add(L["Menu:PayrollRuns"].Value, "/PayrollRuns");
+        PageLayout.Content.BreadCrumb.Add(L["Details"].Value, $"/PayrollRuns/Details/{Model.Id}");
+        PageLayout.Content.MenuItemName = "PayrollPro.PayrollRuns";
+    }
+    else
+    {
+        ViewData["Title"] = L["PayrollRunNotFound"].Value ?? "Payroll Run Not Found";
+        PageLayout.Content.Title = L["PayrollRunNotFound"].Value ?? "Payroll Run Not Found";
+        PageLayout.Content.BreadCrumb.Add(L["Menu:PayrollRuns"].Value, "/PayrollRuns");
+        PageLayout.Content.BreadCrumb.Add(L["PayrollRunNotFound"].Value ?? "Payroll Run Not Found");
+        PageLayout.Content.MenuItemName = "PayrollPro.PayrollRuns";
+    }
+}
+
+@section styles {
+    <link rel="stylesheet" href="~/css/payroll-runs.css" />
+}
+
+<!-- Hidden fields for JavaScript -->
+<input type="hidden" id="Id" value="@Model.Id" />
+
+@if (Model.PayrollRun == null)
+{
+    <div class="row justify-content-center">
+        <div class="col-lg-8">
+            <div class="card border-warning">
+                <div class="card-body text-center py-5">
+                    <div class="mb-4">
+                        <i class="fas fa-search fa-4x text-warning opacity-50"></i>
+                    </div>
+                    <h3 class="text-warning mb-3">@L["PayrollRunNotFound"]</h3>
+                    <p class="text-muted mb-4 lead">The requested payroll run could not be found or may have been deleted.</p>
+                    <div class="d-flex justify-content-center gap-3">
+                        <a href="/PayrollRuns" class="btn btn-primary btn-lg">
+                            <i class="fas fa-arrow-left me-2"></i>@L["BackToList"]
+                        </a>
+                        <button onclick="history.back()" class="btn btn-outline-secondary btn-lg">
+                            <i class="fas fa-undo me-2"></i>Go Back
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+else
+{
+    <!-- Header Section with Summary Cards -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="d-flex justify-content-between align-items-start flex-wrap">
+                <div class="payroll-header-info">
+                    <h2 class="h3 mb-2 d-flex align-items-center">
+                        <i class="fas fa-file-invoice-dollar me-2 text-primary"></i>
+                        @Model.PayrollRun.PayrollRunNumber
+                        <span class="badge @GetStatusBadgeClass(Model.PayrollRun.Status.ToString()) ms-3">
+                            @Html.Raw(GetStatusIcon(Model.PayrollRun.Status.ToString())) @L[$"Enum:PayrollRunStatus.{Model.PayrollRun.Status}"]
+                        </span>
+                    </h2>
+                    <p class="text-muted mb-0">
+                        <i class="fas fa-building me-1"></i>@Model.PayrollRun.CompanyName
+                        <span class="mx-2">•</span>
+                        <i class="fas fa-calendar me-1"></i>@Model.PayrollRun.PayPeriodStart.ToString("MMM dd") - @Model.PayrollRun.PayPeriodEnd.ToString("MMM dd, yyyy")
+                        <span class="mx-2">•</span>
+                        <i class="fas fa-calendar-check me-1"></i>Pay Date: @Model.PayrollRun.PayDate.ToString("MMM dd, yyyy")
+                    </p>
+                </div>
+                <div class="payroll-actions d-flex gap-2 flex-wrap mt-3 mt-md-0">
+                    @if (Model.PayrollRun.Status == PayrollRunStatus.Draft)
+                    {
+                        <button id="ProcessEmployeesBtn" type="button" class="btn btn-primary btn-lg">
+                            <i class="fas fa-play me-2"></i>@L["ProcessEmployees"]
+                        </button>
+                        <button id="EditPayrollBtn" type="button" class="btn btn-outline-primary">
+                            <i class="fas fa-edit me-2"></i>@L["Edit"]
+                        </button>
+                    }
+                    else if (Model.PayrollRun.Status == PayrollRunStatus.Processing)
+                    {
+                        <button id="SoftLockBtn" type="button" class="btn btn-warning btn-lg">
+                            <i class="fas fa-lock me-2"></i>@L["SoftLock"]
+                        </button>
+                    }
+                    else if (Model.PayrollRun.Status == PayrollRunStatus.SoftLocked)
+                    {
+                        <button id="HardLockBtn" type="button" class="btn btn-danger btn-lg">
+                            <i class="fas fa-shield-alt me-2"></i>@L["HardLock"]
+                        </button>
+                        <button id="UnlockBtn" type="button" class="btn btn-outline-warning">
+                            <i class="fas fa-unlock me-2"></i>@L["Unlock"]
+                        </button>
+                    }
+                    else if (Model.PayrollRun.Status == PayrollRunStatus.HardLocked)
+                    {
+                        <button id="SubmitForApprovalBtn" type="button" class="btn btn-success btn-lg">
+                            <i class="fas fa-check-circle me-2"></i>@L["SubmitForApproval"]
+                        </button>
+                    }
+                    else if (Model.PayrollRun.Status == PayrollRunStatus.Approved)
+                    {
+                        <button id="FinalizeBtn" type="button" class="btn btn-success btn-lg">
+                            <i class="fas fa-stamp me-2"></i>@L["Finalize"]
+                        </button>
+                    }
+                    else if (Model.PayrollRun.Status == PayrollRunStatus.Finalized)
+                    {
+                        <button id="CreateDisbursementBtn" type="button" class="btn btn-primary btn-lg">
+                            <i class="fas fa-money-check-alt me-2"></i>@L["CreateDisbursement"]
+                        </button>
+                    }
+
+                    <!-- Export Options -->
+                    <div class="dropdown">
+                        <button class="btn btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown">
+                            <i class="fas fa-download me-2"></i>@L["Export"]
+                        </button>
+                        <ul class="dropdown-menu">
+                            <li><a class="dropdown-item" href="#" id="ExportPayrollRegister"><i class="fas fa-file-excel me-2"></i>@L["PayrollRegister"]</a></li>
+                            <li><a class="dropdown-item" href="#" id="ExportDirectDeposit"><i class="fas fa-university me-2"></i>@L["DirectDepositFile"]</a></li>
+                            <li><a class="dropdown-item" href="#" id="ExportPayslips"><i class="fas fa-file-pdf me-2"></i>@L["Payslips"]</a></li>
+                        </ul>
+                    </div>
+
+                    <button onclick="location.reload()" class="btn btn-outline-primary">
+                        <i class="fas fa-sync-alt me-2"></i>@L["Refresh"]
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Summary Cards -->
+    <div class="row mb-4">
+        <div class="col-xl-3 col-md-6 mb-3">
+            <div class="card bg-primary text-white h-100">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between">
+                        <div>
+                            <div class="text-white-75 small">@L["TotalEmployees"]</div>
+                            <div class="h4 mb-0">@Model.PayrollRun.TotalEmployees.ToString("N0")</div>
+                        </div>
+                        <div class="align-self-center">
+                            <i class="fas fa-users fa-2x opacity-75"></i>
+                        </div>
+                    </div>
+                    <div class="small text-white-75 mt-1">
+                        @Model.PayrollRun.ProcessedEmployees processed
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-xl-3 col-md-6 mb-3">
+            <div class="card bg-success text-white h-100">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between">
+                        <div>
+                            <div class="text-white-75 small">@L["TotalGrossPay"]</div>
+                            <div class="h4 mb-0">@Model.PayrollRun.TotalGrossPay.ToString("C")</div>
+                        </div>
+                        <div class="align-self-center">
+                            <i class="fas fa-dollar-sign fa-2x opacity-75"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-xl-3 col-md-6 mb-3">
+            <div class="card bg-info text-white h-100">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between">
+                        <div>
+                            <div class="text-white-75 small">@L["TotalNetPay"]</div>
+                            <div class="h4 mb-0">@Model.PayrollRun.TotalNetPay.ToString("C")</div>
+                        </div>
+                        <div class="align-self-center">
+                            <i class="fas fa-wallet fa-2x opacity-75"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-xl-3 col-md-6 mb-3">
+            <div class="card @(Model.PayrollRun.ExceptionCount > 0 ? "bg-danger" : "bg-secondary") text-white h-100">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between">
+                        <div>
+                            <div class="text-white-75 small">@L["Exceptions"]</div>
+                            <div class="h4 mb-0">@Model.PayrollRun.ExceptionCount.ToString("N0")</div>
+                        </div>
+                        <div class="align-self-center">
+                            <i class="fas fa-exclamation-triangle fa-2x opacity-75"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+
+
+    <!-- Payroll Run Details -->
+    <div class="row">
+        <div class="col-12">
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-white border-bottom">
+                    <h5 class="mb-0 d-flex align-items-center">
+                        <i class="fas fa-info-circle me-2 text-info"></i>@L["PayrollRunDetails"]
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <div class="row g-4">
+                        <!-- Basic Information -->
+                        <div class="col-lg-6">
+                            <div class="detail-section">
+                                <h6 class="text-primary mb-3 fw-bold">
+                                    <i class="fas fa-clipboard me-2"></i>Basic Information
+                                </h6>
+                                <div class="detail-grid">
+                                    <div class="detail-item">
+                                        <div class="detail-label">@L["PayrollRunNumber"]</div>
+                                        <div class="detail-value fw-bold">@Model.PayrollRun.PayrollRunNumber</div>
+                                    </div>
+                                    <div class="detail-item">
+                                        <div class="detail-label">@L["Company"]</div>
+                                        <div class="detail-value">
+                                            <i class="fas fa-building me-2 text-muted"></i>@Model.PayrollRun.CompanyName
+                                        </div>
+                                    </div>
+                                    <div class="detail-item">
+                                        <div class="detail-label">@L["RunType"]</div>
+                                        <div class="detail-value">
+                                            <span class="badge bg-info">@L[$"Enum:PayrollRunType.{Model.PayrollRun.RunType}"]</span>
+                                        </div>
+                                    </div>
+                                    <div class="detail-item">
+                                        <div class="detail-label">@L["Description"]</div>
+                                        <div class="detail-value">@(Model.PayrollRun.Description ?? "No description")</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Dates and Status -->
+                        <div class="col-lg-6">
+                            <div class="detail-section">
+                                <h6 class="text-primary mb-3 fw-bold">
+                                    <i class="fas fa-calendar-alt me-2"></i>Dates & Status
+                                </h6>
+                                <div class="detail-grid">
+                                    <div class="detail-item">
+                                        <div class="detail-label">@L["Status"]</div>
+                                        <div class="detail-value">
+                                            <span class="badge @GetStatusBadgeClass(Model.PayrollRun.Status.ToString()) fs-6">
+                                                @Html.Raw(GetStatusIcon(Model.PayrollRun.Status.ToString())) @L[$"Enum:PayrollRunStatus.{Model.PayrollRun.Status}"]
+                                            </span>
+                                        </div>
+                                    </div>
+                                    <div class="detail-item">
+                                        <div class="detail-label">@L["PayPeriodStart"]</div>
+                                        <div class="detail-value">
+                                            <i class="fas fa-calendar-day me-2 text-muted"></i>@Model.PayrollRun.PayPeriodStart.ToString("MMM dd, yyyy")
+                                        </div>
+                                    </div>
+                                    <div class="detail-item">
+                                        <div class="detail-label">@L["PayPeriodEnd"]</div>
+                                        <div class="detail-value">
+                                            <i class="fas fa-calendar-check me-2 text-muted"></i>@Model.PayrollRun.PayPeriodEnd.ToString("MMM dd, yyyy")
+                                        </div>
+                                    </div>
+                                    <div class="detail-item">
+                                        <div class="detail-label">@L["PayDate"]</div>
+                                        <div class="detail-value text-primary fw-bold">
+                                            <i class="fas fa-money-check-alt me-2"></i>@Model.PayrollRun.PayDate.ToString("MMM dd, yyyy")
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Financial Summary -->
+                        <div class="col-12">
+                            <div class="detail-section">
+                                <h6 class="text-primary mb-3 fw-bold">
+                                    <i class="fas fa-chart-bar me-2"></i>Financial Summary
+                                </h6>
+                                <div class="row g-3">
+                                    <div class="col-md-3">
+                                        <div class="bg-light rounded p-3 text-center">
+                                            <div class="text-muted small">Gross Pay</div>
+                                            <div class="h5 mb-0 text-success">@Model.PayrollRun.TotalGrossPay.ToString("C")</div>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-3">
+                                        <div class="bg-light rounded p-3 text-center">
+                                            <div class="text-muted small">Deductions</div>
+                                            <div class="h5 mb-0 text-warning">@Model.PayrollRun.TotalDeductions.ToString("C")</div>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-3">
+                                        <div class="bg-light rounded p-3 text-center">
+                                            <div class="text-muted small">Taxes</div>
+                                            <div class="h5 mb-0 text-danger">@Model.PayrollRun.TotalTaxes.ToString("C")</div>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-3">
+                                        <div class="bg-light rounded p-3 text-center border border-primary">
+                                            <div class="text-muted small">Net Pay</div>
+                                            <div class="h5 mb-0 text-primary">@Model.PayrollRun.TotalNetPay.ToString("C")</div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Audit Information -->
+                        <div class="col-12">
+                            <div class="detail-section">
+                                <h6 class="text-primary mb-3 fw-bold">
+                                    <i class="fas fa-history me-2"></i>Audit Information
+                                </h6>
+                                <div class="row g-3">
+                                    <div class="col-md-4">
+                                        <div class="detail-item">
+                                            <div class="detail-label">@L["CreationTime"]</div>
+                                            <div class="detail-value">@Model.PayrollRun.CreationTime.ToString("MMM dd, yyyy HH:mm")</div>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <div class="detail-item">
+                                            <div class="detail-label">@L["LastModificationTime"]</div>
+                                            <div class="detail-value">@(Model.PayrollRun.LastModificationTime?.ToString("MMM dd, yyyy HH:mm") ?? "Never modified")</div>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <div class="detail-item">
+                                            <div class="detail-label">Processing Progress</div>
+                                            <div class="detail-value">
+                                                @Model.PayrollRun.ProcessedEmployees / @Model.PayrollRun.TotalEmployees employees
+                                                <div class="progress mt-1" style="height: 6px;">
+                                                    <div class="progress-bar bg-success" style="width: @(Model.PayrollRun.TotalEmployees > 0 ? (Model.PayrollRun.ProcessedEmployees * 100 / Model.PayrollRun.TotalEmployees) : 0)%"></div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Enhanced Tabs for detailed information -->
+    <div class="row mt-4">
+        <div class="col-12">
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-white p-0 border-bottom-0">
+                    <ul class="nav nav-tabs nav-tabs-enhanced border-0" id="payrollTabs" role="tablist">
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link active" id="employees-tab" data-bs-toggle="tab" data-bs-target="#employees" type="button" role="tab">
+                                <i class="fas fa-users me-2"></i>@L["Employees"]
+                                <span class="badge bg-primary ms-2">@Model.PayrollRun.TotalEmployees</span>
+                            </button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link" id="exceptions-tab" data-bs-toggle="tab" data-bs-target="#exceptions" type="button" role="tab">
+                                <i class="fas fa-exclamation-triangle me-2"></i>@L["Exceptions"]
+                                @if (Model.PayrollRun.ExceptionCount > 0)
+                                {
+                                    <span class="badge bg-danger ms-2">@Model.PayrollRun.ExceptionCount</span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-success ms-2">0</span>
+                                }
+                            </button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link" id="variances-tab" data-bs-toggle="tab" data-bs-target="#variances" type="button" role="tab">
+                                <i class="fas fa-chart-line me-2"></i>@L["Variances"]
+                            </button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link" id="approvals-tab" data-bs-toggle="tab" data-bs-target="#approvals" type="button" role="tab">
+                                <i class="fas fa-check-circle me-2"></i>@L["Approvals"]
+                            </button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link" id="audit-tab" data-bs-toggle="tab" data-bs-target="#audit" type="button" role="tab">
+                                <i class="fas fa-history me-2"></i>@L["AuditTrail"]
+                            </button>
+                        </li>
+                    </ul>
+                </div>
+                <div class="card-body p-0">
+                    <div class="tab-content" id="payrollTabContent">
+                        <div class="tab-pane fade show active" id="employees" role="tabpanel">
+                            <div class="p-4">
+                                <div class="d-flex justify-content-between align-items-center mb-3">
+                                    <h6 class="mb-0 text-primary">
+                                        <i class="fas fa-users me-2"></i>Employee List (@Model.PayrollRun.TotalEmployees total)
+                                    </h6>
+                                    <div class="btn-group" role="group" aria-label="Employee actions">
+                                        <button type="button" class="btn btn-sm btn-outline-primary" id="RefreshEmployees">
+                                            <i class="fas fa-sync-alt me-1"></i>Refresh
+                                        </button>
+                                        <button type="button" class="btn btn-sm btn-outline-success" id="ExportEmployees">
+                                            <i class="fas fa-download me-1"></i>Export
+                                        </button>
+                                    </div>
+                                </div>
+                                <div class="table-responsive">
+                                    <table id="EmployeesTable" class="table table-hover table-borderless">
+                                        <thead class="table-dark">
+                                            <tr>
+                                                <th><i class="fas fa-id-badge me-1"></i>@L["EmployeeNumber"]</th>
+                                                <th><i class="fas fa-user me-1"></i>@L["Name"]</th>
+                                                <th><i class="fas fa-building me-1"></i>@L["Department"]</th>
+                                                <th><i class="fas fa-clock me-1"></i>Hours</th>
+                                                <th><i class="fas fa-dollar-sign me-1"></i>@L["GrossPay"]</th>
+                                                <th><i class="fas fa-wallet me-1"></i>@L["NetPay"]</th>
+                                                <th><i class="fas fa-info-circle me-1"></i>@L["Status"]</th>
+                                                <th><i class="fas fa-cogs me-1"></i>@L["Actions"]</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <!-- Data will be loaded via JavaScript -->
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="tab-pane fade" id="exceptions" role="tabpanel">
+                            <div class="p-4">
+                                <div class="d-flex justify-content-between align-items-center mb-3">
+                                    <h6 class="mb-0 text-danger">
+                                        <i class="fas fa-exclamation-triangle me-2"></i>Payroll Exceptions (@Model.PayrollRun.ExceptionCount found)
+                                    </h6>
+                                    <div class="btn-group" role="group">
+                                        <button type="button" class="btn btn-sm btn-outline-danger" id="RefreshExceptions">
+                                            <i class="fas fa-sync-alt me-1"></i>Refresh
+                                        </button>
+                                        <button type="button" class="btn btn-sm btn-outline-warning" id="ResolveAllExceptions">
+                                            <i class="fas fa-check-double me-1"></i>Resolve All
+                                        </button>
+                                    </div>
+                                </div>
+                                <div class="table-responsive">
+                                    <table id="ExceptionsTable" class="table table-hover table-borderless">
+                                        <thead class="table-dark">
+                                            <tr>
+                                                <th><i class="fas fa-user me-1"></i>@L["Employee"]</th>
+                                                <th><i class="fas fa-exclamation me-1"></i>@L["ExceptionType"]</th>
+                                                <th><i class="fas fa-comment me-1"></i>@L["Description"]</th>
+                                                <th><i class="fas fa-thermometer-half me-1"></i>@L["Severity"]</th>
+                                                <th><i class="fas fa-calendar me-1"></i>Date</th>
+                                                <th><i class="fas fa-cogs me-1"></i>@L["Actions"]</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <!-- Data will be loaded via JavaScript -->
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="tab-pane fade" id="variances" role="tabpanel">
+                            <div class="p-4">
+                                <div class="d-flex justify-content-between align-items-center mb-3">
+                                    <h6 class="mb-0 text-warning">
+                                        <i class="fas fa-chart-line me-2"></i>Pay Variances Analysis
+                                    </h6>
+                                    <div class="btn-group" role="group">
+                                        <button type="button" class="btn btn-sm btn-outline-warning" id="RefreshVariances">
+                                            <i class="fas fa-sync-alt me-1"></i>Refresh
+                                        </button>
+                                        <button type="button" class="btn btn-sm btn-outline-info" id="AnalyzeVariances">
+                                            <i class="fas fa-search me-1"></i>Re-analyze
+                                        </button>
+                                    </div>
+                                </div>
+                                <div class="table-responsive">
+                                    <table id="VariancesTable" class="table table-hover table-borderless">
+                                        <thead class="table-dark">
+                                            <tr>
+                                                <th><i class="fas fa-user me-1"></i>@L["Employee"]</th>
+                                                <th><i class="fas fa-tag me-1"></i>@L["PayComponent"]</th>
+                                                <th><i class="fas fa-history me-1"></i>@L["PreviousValue"]</th>
+                                                <th><i class="fas fa-arrow-right me-1"></i>@L["CurrentValue"]</th>
+                                                <th><i class="fas fa-chart-line me-1"></i>@L["Variance"]</th>
+                                                <th><i class="fas fa-percent me-1"></i>Change %</th>
+                                                <th><i class="fas fa-flag me-1"></i>Severity</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <!-- Data will be loaded via JavaScript -->
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="tab-pane fade" id="approvals" role="tabpanel">
+                            <div class="p-4">
+                                <div class="d-flex justify-content-between align-items-center mb-3">
+                                    <h6 class="mb-0 text-success">
+                                        <i class="fas fa-check-circle me-2"></i>Approval Workflow
+                                    </h6>
+                                    <div class="btn-group" role="group">
+                                        <button type="button" class="btn btn-sm btn-outline-success" id="RefreshApprovals">
+                                            <i class="fas fa-sync-alt me-1"></i>Refresh
+                                        </button>
+                                        @if (Model.PayrollRun.Status == PayrollRunStatus.PendingFirstApproval || Model.PayrollRun.Status == PayrollRunStatus.PendingFinalApproval)
+                                        {
+                                            <button type="button" class="btn btn-sm btn-success" id="QuickApprove">
+                                                <i class="fas fa-thumbs-up me-1"></i>Approve
+                                            </button>
+                                        }
+                                    </div>
+                                </div>
+                                <div class="table-responsive">
+                                    <table id="ApprovalsTable" class="table table-hover table-borderless">
+                                        <thead class="table-dark">
+                                            <tr>
+                                                <th><i class="fas fa-list-ol me-1"></i>@L["ApprovalLevel"]</th>
+                                                <th><i class="fas fa-user-tie me-1"></i>@L["Approver"]</th>
+                                                <th><i class="fas fa-flag me-1"></i>@L["Status"]</th>
+                                                <th><i class="fas fa-calendar-check me-1"></i>@L["ApprovalDate"]</th>
+                                                <th><i class="fas fa-comment me-1"></i>@L["Comments"]</th>
+                                                <th><i class="fas fa-cogs me-1"></i>@L["Actions"]</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <!-- Data will be loaded via JavaScript -->
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="tab-pane fade" id="audit" role="tabpanel">
+                            <div class="p-4">
+                                <div class="d-flex justify-content-between align-items-center mb-3">
+                                    <h6 class="mb-0 text-info">
+                                        <i class="fas fa-history me-2"></i>Audit Trail & Activity Log
+                                    </h6>
+                                    <button type="button" class="btn btn-sm btn-outline-info" id="RefreshAuditTrail">
+                                        <i class="fas fa-sync-alt me-1"></i>Refresh
+                                    </button>
+                                </div>
+                                <div class="audit-trail-container">
+                                    <div id="AuditTrailContent">
+                                        @if (!string.IsNullOrEmpty(Model.PayrollRun.AuditTrail))
+                                        {
+                                            <div class="audit-entries">
+                                                @foreach (var line in Model.PayrollRun.AuditTrail.Split('\n'))
+                                                {
+                                                    <div class="audit-entry mb-2">
+                                                        <i class="fas fa-dot-circle me-2 text-muted"></i>@line
+                                                    </div>
+                                                }
+                                            </div>
+                                        }
+                                        else
+                                        {
+                                            <div class="text-center text-muted py-4">
+                                                <i class="fas fa-history fa-3x opacity-25 mb-3"></i>
+                                                <p>No audit trail entries available</p>
+                                            </div>
+                                        }
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <!-- Close tab-content -->
+                </div>
+                <!-- Close card-body -->
+            </div>
+        <!-- Close card -->
+        </div>
+    <!-- Close col-12 -->
+    </div>
+    <!-- Close row mt-4 -->
+}
+
+@section scripts
+{
+    <abp-script src="/Pages/PayrollRuns/Details.js" />
+}
+
+@{
+    string GetStepClass(string stepStatus)
+    {
+        if (Model.PayrollRun == null)
+            return "";
+            
+        var currentStatus = Model.PayrollRun.Status.ToString();
+        var statusOrder = new Dictionary<string, int>
+        {
+            {"Draft", 1}, {"Processing", 2}, {"SoftLocked", 3}, {"HardLocked", 4},
+            {"PendingFirstApproval", 5}, {"PendingFinalApproval", 6}, {"Approved", 7},
+            {"Finalized", 8}, {"Disbursed", 9}, {"Reconciled", 10}
+        };
+
+        var currentOrder = statusOrder.GetValueOrDefault(currentStatus, 0);
+        var stepOrder = statusOrder.GetValueOrDefault(stepStatus, 0);
+
+        if (stepOrder < currentOrder)
+            return "completed";
+        else if (stepOrder == currentOrder)
+            return "active";
+        else
+            return "";
+    }
+
+    string GetStatusBadgeClass(string status)
+    {
+        return status switch
+        {
+            "Draft" => "bg-secondary",
+            "Processing" => "bg-info",
+            "SoftLocked" => "bg-warning",
+            "HardLocked" => "bg-danger",
+            "PendingFirstApproval" => "bg-primary",
+            "PendingFinalApproval" => "bg-primary",
+            "Approved" => "bg-success",
+            "Finalized" => "bg-success",
+            "Disbursed" => "bg-dark",
+            "Reconciled" => "bg-success",
+            _ => "bg-secondary"
+        };
+    }
+
+    string GetStatusIcon(string status)
+    {
+        return status switch
+        {
+            "Draft" => "<i class=\"fas fa-edit\"></i>",
+            "Processing" => "<i class=\"fas fa-cogs fa-spin\"></i>",
+            "SoftLocked" => "<i class=\"fas fa-lock\"></i>",
+            "HardLocked" => "<i class=\"fas fa-shield-alt\"></i>",
+            "PendingFirstApproval" => "<i class=\"fas fa-eye\"></i>",
+            "PendingFinalApproval" => "<i class=\"fas fa-clipboard-check\"></i>",
+            "Approved" => "<i class=\"fas fa-check-circle\"></i>",
+            "Finalized" => "<i class=\"fas fa-stamp\"></i>",
+            "Disbursed" => "<i class=\"fas fa-money-check-alt\"></i>",
+            "Reconciled" => "<i class=\"fas fa-balance-scale\"></i>",
+            _ => "<i class=\"fas fa-question-circle\"></i>"
+        };
+    }
+}

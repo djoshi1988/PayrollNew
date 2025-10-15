@@ -1,0 +1,99 @@
+@model PayrollPro.Payrolls.PayrollRunDto
+@using PayrollPro.Payrolls
+@using PayrollPro.Localization
+@using Microsoft.Extensions.Localization
+@using Volo.Abp.AspNetCore.Mvc.UI.Bootstrap.TagHelpers.Modal
+@inject IStringLocalizer<PayrollProResource> L
+
+@{
+    var status = Model.Status;
+}
+
+@if (status == PayrollRunStatus.Draft)
+{
+    <form method="post">
+        <input type="hidden" name="Id" value="@Model.Id" />
+        <abp-button type="submit" asp-page-handler="ProcessEmployees" text="@L["ProcessEmployees"].Value" icon="play" button-type="Primary" size="Small" />
+    </form>
+}
+else if (status == PayrollRunStatus.Processing)
+{
+    <form method="post" class="d-inline">
+        <input type="hidden" name="Id" value="@Model.Id" />
+        <abp-button type="submit" asp-page-handler="SoftLock" text="@L["SoftLock"].Value" icon="lock" button-type="Warning" size="Small" />
+    </form>
+}
+else if (status == PayrollRunStatus.SoftLocked)
+{
+    <div class="btn-group">
+        <form method="post" class="d-inline">
+            <input type="hidden" name="Id" value="@Model.Id" />
+            <abp-button type="submit" asp-page-handler="HardLock" text="@L["HardLock"].Value" icon="lock" button-type="Danger" size="Small" />
+        </form>
+        @if (Model.ExceptionCount == 0)
+        {
+            <form method="post" class="d-inline">
+                <input type="hidden" name="Id" value="@Model.Id" />
+                <abp-button type="submit" asp-page-handler="SubmitForApproval" text="@L["SubmitForApproval"].Value" icon="check" button-type="Success" size="Small" />
+            </form>
+        }
+    </div>
+}
+else if (status == PayrollRunStatus.HardLocked)
+{
+    @if (Model.ExceptionCount == 0)
+    {
+        <form method="post">
+            <input type="hidden" name="Id" value="@Model.Id" />
+            <abp-button type="submit" asp-page-handler="SubmitForApproval" text="@L["SubmitForApproval"].Value" icon="check" button-type="Success" size="Small" />
+        </form>
+    }
+    else
+    {
+        <span class="text-muted">@L["ResolveExceptionsBeforeApproval"]</span>
+    }
+}
+else if (status == PayrollRunStatus.PendingFirstApproval || status == PayrollRunStatus.PendingFinalApproval)
+{
+    <abp-button id="ApproveButton" text="@L["Approve"].Value" icon="check-circle" button-type="Success" size="Small" />
+    <abp-button id="RejectButton" text="@L["Reject"].Value" icon="times-circle" button-type="Danger" size="Small" />
+}
+else if (status == PayrollRunStatus.Approved)
+{
+    <form method="post">
+        <input type="hidden" name="Id" value="@Model.Id" />
+        <abp-button type="submit" asp-page-handler="Finalize" text="@L["Finalize"].Value" icon="flag-checkered" button-type="Success" size="Small" />
+    </form>
+}
+else if (status == PayrollRunStatus.Finalized)
+{
+    <form method="post">
+        <input type="hidden" name="Id" value="@Model.Id" />
+        <abp-button type="submit" asp-page-handler="CreateDisbursement" text="@L["CreateDisbursement"].Value" icon="money-bill" button-type="Primary" size="Small" />
+    </form>
+}
+else if (status == PayrollRunStatus.Disbursed)
+{
+    <div class="btn-group">
+        <abp-button text="@L["ViewDisbursements"].Value" icon="eye" button-type="Info" size="Small" />
+        <abp-button text="@L["ExportFiles"].Value" icon="download" button-type="Secondary" size="Small" />
+    </div>
+}
+
+<!-- Export Options (available for most statuses) -->
+@if (status != PayrollRunStatus.Draft)
+{
+    <div class="btn-group ms-2">
+        <button type="button" class="btn btn-outline-secondary btn-sm dropdown-toggle" data-bs-toggle="dropdown">
+            <i class="fa fa-download"></i> @L["Export"]
+        </button>
+        <ul class="dropdown-menu">
+            <li><a class="dropdown-item" href="#" id="ExportPayrollRegister">@L["PayrollRegister"]</a></li>
+            @if (status >= PayrollRunStatus.Finalized)
+            {
+                <li><a class="dropdown-item" href="#" id="ExportDirectDeposit">@L["DirectDepositFile"]</a></li>
+                <li><a class="dropdown-item" href="#" id="ExportTaxReports">@L["TaxReports"]</a></li>
+            }
+        </ul>
+    </div>
+}

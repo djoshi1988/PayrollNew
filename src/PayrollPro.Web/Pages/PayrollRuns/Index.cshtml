@@ -1,0 +1,254 @@
+@page "/PayrollRuns"
+@model PayrollPro.Web.Pages.PayrollRuns.IndexModel
+@using PayrollPro.Payrolls
+@using PayrollPro.Localization
+@using Microsoft.Extensions.Localization
+@using Microsoft.AspNetCore.Mvc.Rendering
+@using System.Linq
+@using Volo.Abp.AspNetCore.Mvc.UI.Layout
+@using Volo.Abp.AspNetCore.Mvc.UI.Bootstrap.TagHelpers.Modal
+@inject IStringLocalizer<PayrollProResource> L
+@inject IPageLayout PageLayout
+
+@{
+    ViewData["Title"] = L["PayrollRuns"].Value;
+    PageLayout.Content.Title = L["PayrollRuns"].Value;
+    PageLayout.Content.BreadCrumb.Add(L["Menu:PayrollRuns"].Value);
+    PageLayout.Content.MenuItemName = "PayrollPro.PayrollRuns";
+}
+
+@section scripts
+{
+    <abp-script src="/Pages/PayrollRuns/Index.js" />
+}
+
+@section styles
+{
+    <abp-style src="/Pages/PayrollRuns/payroll-runs.css" />
+}
+
+<!-- Header Section -->
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="d-flex justify-content-between align-items-center">
+            <div>
+                <h1 class="h3 mb-1">@L["PayrollRuns"]</h1>
+                <p class="text-muted mb-0">Manage and track payroll processing</p>
+            </div>
+            <button id="NewPayrollRunButton" type="button" class="btn btn-primary btn-lg">
+                <i class="fas fa-plus me-2"></i>@L["NewPayrollRun"]
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Advanced Search Filters -->
+<abp-card class="mb-4">
+    <abp-card-header>
+        <div class="d-flex justify-content-between align-items-center">
+            <h5 class="mb-0">
+                <i class="fas fa-search me-2"></i>Search & Filters
+            </h5>
+            <button id="ClearFiltersBtn" type="button" class="btn btn-outline-secondary btn-sm">
+                <i class="fas fa-times me-1"></i>Clear All
+            </button>
+        </div>
+    </abp-card-header>
+    <abp-card-body>
+        <div class="row g-3">
+            <!-- Search Text -->
+            <div class="col-lg-4 col-md-6">
+                <label class="form-label fw-semibold">Search</label>
+                <div class="input-group">
+                    <span class="input-group-text"><i class="fas fa-search"></i></span>
+                    <input id="PayrollRunFilterText" type="text" class="form-control" placeholder="Payroll number, company, description..." />
+                    <button id="QuickSearchBtn" class="btn btn-outline-primary" type="button">
+                        <i class="fas fa-arrow-right"></i>
+                    </button>
+                </div>
+            </div>
+            
+            <!-- Status Filter -->
+            <div class="col-lg-2 col-md-6">
+                <label class="form-label fw-semibold">Status</label>
+                <select id="StatusFilter" class="form-select">
+                    <option value="">All Statuses</option>
+                    <option value="@((int)PayrollRunStatus.Draft)">📝 @L["Draft"]</option>
+                    <option value="@((int)PayrollRunStatus.Processing)">⚙️ @L["Processing"]</option>
+                    <option value="@((int)PayrollRunStatus.SoftLocked)">🔒 @L["SoftLocked"]</option>
+                    <option value="@((int)PayrollRunStatus.HardLocked)">🔐 @L["HardLocked"]</option>
+                    <option value="@((int)PayrollRunStatus.PendingFirstApproval)">👀 @L["PendingFirstApproval"]</option>
+                    <option value="@((int)PayrollRunStatus.PendingFinalApproval)">✋ @L["PendingFinalApproval"]</option>
+                    <option value="@((int)PayrollRunStatus.Approved)">✅ @L["Approved"]</option>
+                    <option value="@((int)PayrollRunStatus.Finalized)">🏁 @L["Finalized"]</option>
+                    <option value="@((int)PayrollRunStatus.Disbursed)">💰 @L["Disbursed"]</option>
+                    <option value="@((int)PayrollRunStatus.Reconciled)">✔️ @L["Reconciled"]</option>
+                </select>
+            </div>
+            
+            <!-- Company Filter -->
+            <div class="col-lg-2 col-md-6">
+                <label class="form-label fw-semibold">Company</label>
+                <select id="CompanyFilter" class="form-select">
+                    <option value="">All Companies</option>
+                    @foreach (var company in Model.Companies)
+                    {
+                        <option value="@company.Id">@company.Name</option>
+                    }
+                </select>
+            </div>
+            
+            <!-- Date Range Filter -->
+            <div class="col-lg-2 col-md-6">
+                <label class="form-label fw-semibold">Pay Date From</label>
+                <input id="PayDateFromFilter" type="date" class="form-control" />
+            </div>
+            
+            <div class="col-lg-2 col-md-6">
+                <label class="form-label fw-semibold">Pay Date To</label>
+                <input id="PayDateToFilter" type="date" class="form-control" />
+            </div>
+        </div>
+        
+        <!-- Quick Filter Buttons -->
+        <div class="row mt-3">
+            <div class="col-12">
+                <div class="d-flex gap-2 flex-wrap">
+                    <button type="button" class="btn btn-outline-primary btn-sm quick-filter" data-status="Draft">
+                        📝 Draft Payrolls
+                    </button>
+                    <button type="button" class="btn btn-outline-info btn-sm quick-filter" data-status="Processing">
+                        ⚙️ In Processing
+                    </button>
+                    <button type="button" class="btn btn-outline-warning btn-sm quick-filter" data-status="PendingFirstApproval,PendingFinalApproval">
+                        👀 Pending Approval
+                    </button>
+                    <button type="button" class="btn btn-outline-success btn-sm quick-filter" data-status="Approved,Finalized">
+                        ✅ Ready to Pay
+                    </button>
+                    <button type="button" class="btn btn-outline-secondary btn-sm quick-filter" data-exceptions="true">
+                        ⚠️ With Exceptions
+                    </button>
+                </div>
+            </div>
+        </div>
+    </abp-card-body>
+</abp-card>
+
+<!-- Results Card -->
+<abp-card>
+    <abp-card-header>
+        <div class="d-flex justify-content-between align-items-center">
+            <h5 class="mb-0">
+                <i class="fas fa-table me-2"></i>Payroll Runs
+                <span id="ResultsCount" class="badge bg-primary ms-2">0</span>
+            </h5>
+            <div class="btn-group" role="group">
+                <button id="ExportExcelBtn" type="button" class="btn btn-outline-success btn-sm">
+                    <i class="fas fa-file-excel me-1"></i>Excel
+                </button>
+                <button id="ExportPdfBtn" type="button" class="btn btn-outline-danger btn-sm">
+                    <i class="fas fa-file-pdf me-1"></i>PDF
+                </button>
+                <button id="RefreshBtn" type="button" class="btn btn-outline-primary btn-sm">
+                    <i class="fas fa-sync-alt me-1"></i>Refresh
+                </button>
+            </div>
+        </div>
+    </abp-card-header>
+    <abp-card-body class="p-0">
+        <!-- Data Table -->
+        <div id="PayrollRunsWrapper" class="table-responsive">
+            <table id="PayrollRunsTable" class="table table-hover mb-0">
+                <thead class="table-dark">
+                    <tr>
+                        <th><i class="fas fa-hashtag me-1"></i>@L["PayrollRunNumber"]</th>
+                        <th><i class="fas fa-building me-1"></i>@L["Company"]</th>
+                        <th><i class="fas fa-calendar me-1"></i>@L["PayPeriod"]</th>
+                        <th><i class="fas fa-calendar-check me-1"></i>@L["PayDate"]</th>
+                        <th><i class="fas fa-info-circle me-1"></i>@L["Status"]</th>
+                        <th><i class="fas fa-users me-1"></i>@L["Employees"]</th>
+                        <th><i class="fas fa-dollar-sign me-1"></i>@L["GrossPay"]</th>
+                        <th><i class="fas fa-wallet me-1"></i>@L["NetPay"]</th>
+                        <th><i class="fas fa-exclamation-triangle me-1"></i>@L["Issues"]</th>
+                        <th><i class="fas fa-cogs me-1"></i>@L["Actions"]</th>
+                    </tr>
+                </thead>
+            </table>
+        </div>
+    </abp-card-body>
+</abp-card>
+
+<!-- Create New Payroll Run Modal -->
+<div class="modal fade" id="PayrollRunCreateModal" tabindex="-1" aria-labelledby="PayrollRunCreateModalLabel" data-bs-backdrop="static">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <abp-modal-header title="@L["NewPayrollRun"].Value" />
+            <form id="PayrollRunCreateForm">
+                <abp-modal-body>
+                    <abp-row>
+                        <abp-column size-md="_6">
+                            @if (Model.Companies != null && Model.Companies.Any())
+                            {
+                                <abp-select asp-for="@Model.NewPayrollRun.CompanyId"
+                                           asp-items="@(new SelectList(Model.Companies, "Id", "Name"))"
+                                           label="@L["Company"].Value"
+                                           autocomplete="off" />
+                            }
+                            else
+                            {
+                                <div class="mb-3">
+                                    <label class="form-label">@L["Company"].Value</label>
+                                    <select class="form-select" disabled>
+                                        <option>No companies available. Please add companies first.</option>
+                                    </select>
+                                </div>
+                            }
+                        </abp-column>
+                        <abp-column size-md="_6">
+                            <abp-select asp-for="@Model.NewPayrollRun.RunType"
+                                       asp-items="@Html.GetEnumSelectList<PayrollRunType>()"
+                                       label="@L["RunType"].Value"
+                                       autocomplete="off" />
+                        </abp-column>
+                    </abp-row>
+
+                    <abp-row>
+                        <abp-column size-md="_12">
+                            <abp-input asp-for="@Model.NewPayrollRun.Description"
+                                      label="@L["Description"].Value" />
+                        </abp-column>
+                    </abp-row>
+
+                    <abp-row>
+                        <abp-column size-md="_4">
+                            <abp-input asp-for="@Model.NewPayrollRun.PayPeriodStart"
+                                      label="@L["PayPeriodStart"].Value"
+                                      type="date" />
+                        </abp-column>
+                        <abp-column size-md="_4">
+                            <abp-input asp-for="@Model.NewPayrollRun.PayPeriodEnd"
+                                      label="@L["PayPeriodEnd"].Value"
+                                      type="date" />
+                        </abp-column>
+                        <abp-column size-md="_4">
+                            <abp-input asp-for="@Model.NewPayrollRun.PayDate"
+                                      label="@L["PayDate"].Value"
+                                      type="date" />
+                        </abp-column>
+                    </abp-row>
+
+                    <abp-row>
+                        <abp-column size-md="_12">
+                            <div class="form-check">
+                                <abp-input asp-for="@Model.NewPayrollRun.IncludeAllActiveEmployees"
+                                          label="@L["IncludeAllActiveEmployees"].Value" />
+                            </div>
+                        </abp-column>
+                    </abp-row>
+                </abp-modal-body>
+                <abp-modal-footer buttons="@(AbpModalButtons.Close | AbpModalButtons.Save)" />
+            </form>
+        </div>
+    </div>
+</div>
